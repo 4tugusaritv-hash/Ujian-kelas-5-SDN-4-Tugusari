@@ -2202,5 +2202,62 @@
       a.click();
     }
   </script>
+<script>
+(function perbaikanAdmin() {
+  // 1. Guru hanya melihat paket mapel yang diampu
+  perbaruiDropdownFilterPaket = function (selectedVal) {
+    const sel = document.getElementById("filterPaketSelect");
+    const paketBoleh = getAllowedMapel().map(m => buatKodePaket(m));
+    const opsiMap = new Map();
+    (dashboardState.daftarPaketMeta || []).forEach(item => {
+      const kelasCocok = String(item.kelas || "") === KELAS_AKTIF || String(item.paket || "").endsWith(`_${KELAS_AKTIF}`);
+      const mapelBoleh = currentUser.role === "ADMIN" || paketBoleh.includes(item.paket);
+      if (kelasCocok && mapelBoleh) opsiMap.set(item.paket, `${item.mapel || item.paket} — Kelas 5 (${item.paket})`);
+    });
+    getAllowedMapel().forEach(m => {
+      const pk = buatKodePaket(m);
+      if (!opsiMap.has(pk)) opsiMap.set(pk, `${m} — Kelas 5 (${pk})`);
+    });
+    sel.innerHTML = Array.from(opsiMap.entries())
+      .map(([val, label]) => `<option value="${escapeHtml(val)}">${escapeHtml(label)}</option>`).join("");
+    if (selectedVal && opsiMap.has(selectedVal)) sel.value = selectedVal;
+  };
+
+  // 2. Saat baru login, langsung muat mapel milik guru itu
+  const muatAsli = muatDataDashboard;
+  muatDataDashboard = async function (skipSoal = false) {
+    const sel = document.getElementById("filterPaketSelect");
+    if (!sel.value) perbaruiDropdownFilterPaket(buatKodePaket(getAllowedMapel()[0]));
+    return muatAsli(skipSoal);
+  };
+
+  // 3. Tombol hapus tetap jalan walau nama siswa memakai tanda petik
+  const renderAsli = renderSemuaAnalisis;
+  renderSemuaAnalisis = function () {
+    renderAsli();
+    document.querySelectorAll('#matriksTbody button[title="Hapus hasil ujian siswa ini"]').forEach((btn, i) => {
+      const sw = currentMatriksCache.siswaRows[i];
+      btn.onclick = () => hapusHasilSiswa(sw.sheetRow, sw.nama);
+    });
+  };
+
+  // 4. Tampilkan pesan jika koneksi/server gagal
+  window.addEventListener("unhandledrejection", () => {
+    alert("Koneksi ke server bermasalah. Tekan Refresh, periksa apakah data sudah tersimpan, lalu ulangi bila belum.");
+  });
+
+  // 5. Mapel di tab Input Soal mengikuti filter atas
+  const filterAsli = saatFilterMapelBerubah;
+  saatFilterMapelBerubah = function () {
+    const paket = document.getElementById("filterPaketSelect").value;
+    const mapel = getAllowedMapel().find(m => buatKodePaket(m) === paket);
+    if (mapel) {
+      document.getElementById("uploadSelectMapel").value = mapel;
+      updateKodePaketOtomatis();
+    }
+    filterAsli();
+  };
+})();
+</script>
 </body>
 </html>
